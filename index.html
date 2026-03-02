@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ thống Tạo Báo Giá - Nencer Style</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- pdfmake -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for modern look */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+        
+        /* Modal transition */
+        .modal-overlay {
+            transition: opacity 0.2s ease-out;
+        }
+        .modal-content {
+            transition: transform 0.2s ease-out, opacity 0.2s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <header class="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2 text-brand-700">
+                <i class="ph-fill ph-hexagon text-3xl"></i>
+                <span class="font-bold text-xl tracking-tight">Nencer<span class="text-slate-800 font-medium">Quote</span></span>
+            </div>
+            <div class="flex items-center gap-4">
+                <button onclick="exportPDF()" class="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 shadow-sm shadow-brand-500/30">
+                    <i class="ph ph-file-pdf text-lg"></i>
+                    Xuất Báo Giá PDF
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- Sidebar: Info & Presets -->
+        <div class="lg:col-span-4 space-y-6">
+            
+            <!-- Company & Client Info -->
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                <h2 class="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
+                    <i class="ph ph-info text-brand-600"></i> Thông tin chung
+                </h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-500 mb-1">Khách hàng / Sinh viên</label>
+                        <input type="text" id="clientName" placeholder="Tên khách hàng / sinh viên..." class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm transition-all" value="Nguyễn Văn A">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-500 mb-1">Tên dự án / Đồ án</label>
+                        <input type="text" id="projectName" placeholder="Ví dụ: Đồ án website bán hàng..." class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm transition-all" value="Đồ án Website Bán Hàng">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Ngày báo giá</label>
+                            <input type="date" id="quoteDate" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Thuế VAT (%)</label>
+                            <input type="number" id="vatRate" min="0" max="100" value="0" onchange="renderTable()" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm transition-all">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Preset Modules -->
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col max-h-[500px] relative">
+                <h2 class="text-lg font-semibold text-slate-800 mb-4 flex items-center justify-between">
+                    <span class="flex items-center gap-2"><i class="ph ph-blocks text-brand-600"></i> Module mẫu</span>
+                    <span class="text-[11px] font-normal text-slate-400 hidden sm:inline-block">Kéo chọn & nhấn <kbd class="px-1 py-0.5 bg-slate-100 border border-slate-200 rounded font-sans shadow-sm">Enter</kbd></span>
+                </h2>
+                
+                <div class="overflow-y-auto pr-2 space-y-3 flex-1 pb-16" id="presetListContainer">
+                    <!-- Preset items rendered by JS -->
+                </div>
+
+                <!-- Selection Hint Banner (Sticky at bottom of card) -->
+                <div id="selectionHint" class="hidden absolute bottom-4 left-5 right-5 p-3 bg-brand-600 text-white rounded-lg text-sm flex justify-between items-center shadow-lg shadow-brand-500/40 cursor-pointer hover:bg-brand-700 transition-all border border-brand-500 z-10" onclick="addSelectedPresets()">
+                    <span>Đã chọn <b id="selectedCount">0</b> module</span>
+                    <span class="flex items-center gap-1 font-medium text-xs"><kbd class="bg-brand-800 px-1.5 py-0.5 rounded border border-brand-500 text-brand-50 shadow-sm font-sans">Enter</kbd> thêm vào bảng</span>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Main Quote Table -->
+        <div class="lg:col-span-8 flex flex-col gap-6">
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                <div class="p-5 border-b border-slate-200 flex justify-between items-center bg-slate-50/50">
+                    <h2 class="text-lg font-semibold text-slate-800">Chi tiết hạng mục</h2>
+                    <button onclick="openModal()" class="text-brand-600 hover:text-brand-800 text-sm font-medium flex items-center gap-1.5 transition-colors bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-md">
+                        <i class="ph ph-plus-circle text-base"></i>
+                        Thêm thủ công
+                    </button>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500 font-medium">
+                                <th class="p-4 w-12 text-center">STT</th>
+                                <th class="p-4">Tên / Mô tả module</th>
+                                <th class="p-4 text-center w-24">Số lượng</th>
+                                <th class="p-4 text-right w-36">Đơn giá (VNĐ)</th>
+                                <th class="p-4 text-right w-36">Thành tiền</th>
+                                <th class="p-4 text-center w-20">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="quoteTableBody" class="text-sm divide-y divide-slate-100">
+                            <!-- Table rows rendered by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Totals Section -->
+                <div class="p-5 bg-slate-50/50 border-t border-slate-200">
+                    <div class="w-full max-w-sm ml-auto space-y-3 text-sm">
+                        <div class="flex justify-between items-center text-slate-600">
+                            <span>Tổng phụ phí:</span>
+                            <span id="subTotalEl" class="font-medium text-slate-800">0 ₫</span>
+                        </div>
+                        <div class="flex justify-between items-center text-slate-600">
+                            <span>Thuế VAT (<span id="vatLabelEl">0</span>%):</span>
+                            <span id="vatTotalEl" class="font-medium text-slate-800">0 ₫</span>
+                        </div>
+                        <div class="pt-3 mt-3 border-t border-slate-200 flex justify-between items-center">
+                            <span class="font-bold text-slate-800 text-base">TỔNG CỘNG:</span>
+                            <span id="grandTotalEl" class="font-bold text-brand-700 text-xl">0 ₫</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Note Section -->
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                 <h2 class="text-sm font-semibold text-slate-800 mb-2 flex items-center gap-2">
+                    <i class="ph ph-note-pencil text-slate-500"></i> Ghi chú báo giá
+                </h2>
+                <textarea id="quoteNotes" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm transition-all resize-none">1. Bàn giao đầy đủ Source Code kèm hướng dẫn cấu hình chi tiết trên máy cá nhân.
+2. Hỗ trợ giải đáp thắc mắc logic luồng code trong 7 ngày sau khi nhận bài.
+3. Thanh toán: Cọc 50% trước khi tiến hành, thanh toán 50% còn lại sau khi xem demo và xác nhận.</textarea>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Add/Edit Module Modal -->
+    <div id="moduleModal" class="fixed inset-0 z-50 hidden items-center justify-center">
+        <!-- Overlay -->
+        <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm modal-overlay opacity-0" id="modalOverlay" onclick="closeModal()"></div>
+        
+        <!-- Modal Content -->
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg relative z-10 modal-content scale-95 opacity-0" id="modalContent">
+            <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+                <h3 class="text-lg font-semibold text-slate-800" id="modalTitle">Thêm Module Mới</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+                    <i class="ph ph-x text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 space-y-4">
+                <input type="hidden" id="editModuleId" value="">
+                
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Tên chức năng / Module <span class="text-red-500">*</span></label>
+                    <input type="text" id="modName" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm" placeholder="VD: Module Đăng nhập">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Mô tả chi tiết</label>
+                    <textarea id="modDesc" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm resize-none" placeholder="VD: Xác thực qua Email, OTP SMS, Tích hợp Google Login..."></textarea>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Số lượng <span class="text-red-500">*</span></label>
+                        <input type="number" id="modQty" min="1" value="1" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Đơn giá (VNĐ) <span class="text-red-500">*</span></label>
+                        <input type="number" id="modPrice" min="0" step="100000" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm" placeholder="0">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="px-6 py-4 border-t border-slate-200 bg-slate-50 rounded-b-xl flex justify-end gap-3">
+                <button onclick="closeModal()" class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-100 transition-colors">Hủy</button>
+                <button onclick="saveModule()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm">Lưu chức năng</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA STATE ---
+        // Format tiền tệ VN
+        const formatMoney = (amount) => {
+            return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+        };
+
+        // Danh sách mẫu
+        const presets = [
+            { name: 'Đồ án mức Khá (> 6đ)', desc: 'Source code cơ bản, đáp ứng các yêu cầu tối thiểu. Kèm hướng dẫn cấu hình mã nguồn.', price: 500000 },
+            { name: 'Đồ án mức Tốt (> 7đ)', desc: 'Source code hoàn thiện, giao diện ổn định, xử lý logic tốt. Kèm hướng dẫn cấu hình mã nguồn.', price: 800000 },
+            { name: 'Đồ án Xuất sắc (> 9đ) (Bao gồm FE + BE)', desc: 'Phát triển toàn diện cả Frontend và Backend. Code chuẩn, tối ưu, giao diện đẹp. Kèm hướng dẫn cấu hình mã nguồn chi tiết.', price: 3000000 },
+            { name: 'Tích hợp AI Chat Bot tư vấn khách hàng', desc: 'Xây dựng và tích hợp AI Chatbot thông minh hỗ trợ tư vấn tự động.', price: 1500000 },
+            { name: 'Thiết kế UI/UX (Figma)', desc: 'Thiết kế giao diện trực quan, luồng chức năng chi tiết trên Figma.', price: 500000 },
+            { name: 'Triển khai Server & Tên miền', desc: 'Deploy mã nguồn lên Hosting/VPS, cấu hình tên miền và SSL.', price: 300000 },
+            { name: 'Hỗ trợ viết Báo cáo / Tài liệu', desc: 'Hỗ trợ làm báo cáo, vẽ sơ đồ Use-case, ERD, Sequence diagrams...', price: 400000 }
+        ];
+
+        // Danh sách đã chọn (Mặc định để trống)
+        let quoteItems = [];
+
+        // State cho Drag Select
+        let selectedPresetIndices = new Set();
+        let isDraggingToSelect = false;
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('quoteDate').valueAsDate = new Date();
+            renderPresets();
+            renderTable();
+        });
+
+        // Xử lý phím tắt (Nhấn Enter để thêm các module đang được chọn)
+        window.addEventListener('keydown', (e) => {
+            const activeTag = document.activeElement.tagName;
+            // Không kích hoạt phím tắt nếu user đang gõ chữ trong ô input / textarea
+            if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+
+            if (e.key === 'Enter' && selectedPresetIndices.size > 0) {
+                e.preventDefault();
+                addSelectedPresets();
+            }
+        });
+
+        // Bỏ cờ drag khi thả chuột ở bất kỳ đâu
+        window.addEventListener('mouseup', () => {
+            isDraggingToSelect = false;
+        });
+
+        // --- RENDER LOGIC ---
+        function renderPresets() {
+            const container = document.getElementById('presetListContainer');
+            container.innerHTML = presets.map((p, index) => {
+                const isSelected = selectedPresetIndices.has(index);
+                const selectionClasses = isSelected 
+                    ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' 
+                    : 'border-slate-200 bg-white hover:border-brand-300 hover:shadow-sm';
+
+                return `
+                <div data-index="${index}" class="preset-item p-3 border rounded-lg transition-all group cursor-pointer select-none ${selectionClasses}"
+                     onmousedown="startSelect(${index})"
+                     onmouseenter="hoverSelect(${index})">
+                    <div class="flex justify-between items-start gap-2">
+                        <div class="flex-1 pointer-events-none">
+                            <h4 class="text-sm font-semibold text-slate-800 group-hover:text-brand-600 transition-colors">${p.name}</h4>
+                            <p class="text-xs text-slate-500 mt-1 line-clamp-2">${p.desc}</p>
+                        </div>
+                        <button onclick="addFromPreset(event, ${index})" title="Thêm ngay" class="text-slate-300 hover:text-brand-600 transition-colors bg-slate-50 hover:bg-brand-50 p-1.5 rounded-md relative z-10">
+                            <i class="ph ph-plus-circle text-lg"></i>
+                        </button>
+                    </div>
+                    <div class="mt-2 text-xs font-medium ${isSelected ? 'text-brand-700 bg-white' : 'text-slate-700 bg-slate-50'} inline-block px-2 py-1 rounded transition-colors pointer-events-none">
+                        ${formatMoney(p.price)}
+                    </div>
+                </div>
+            `}).join('');
+
+            updateSelectionHint();
+        }
+
+        function updateSelectionHint() {
+            const hint = document.getElementById('selectionHint');
+            const count = document.getElementById('selectedCount');
+            if (selectedPresetIndices.size > 0) {
+                hint.classList.remove('hidden');
+                hint.classList.add('flex');
+                count.textContent = selectedPresetIndices.size;
+            } else {
+                hint.classList.add('hidden');
+                hint.classList.remove('flex');
+            }
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('quoteTableBody');
+            
+            if (quoteItems.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-500 text-sm">Chưa có hạng mục nào. Hãy chọn từ danh sách mẫu hoặc thêm thủ công.</td></tr>`;
+            } else {
+                tbody.innerHTML = quoteItems.map((item, index) => `
+                    <tr class="hover:bg-slate-50/50 transition-colors group">
+                        <td class="p-4 text-center font-medium text-slate-500">${index + 1}</td>
+                        <td class="p-4">
+                            <div class="font-semibold text-slate-800">${item.name}</div>
+                            ${item.desc ? `<div class="text-xs text-slate-500 mt-1 whitespace-pre-wrap">${item.desc}</div>` : ''}
+                        </td>
+                        <td class="p-4 text-center">
+                            <span class="inline-flex items-center justify-center bg-slate-100 px-2 py-1 rounded-md text-slate-700 font-medium">${item.qty}</span>
+                        </td>
+                        <td class="p-4 text-right text-slate-700">${formatMoney(item.price)}</td>
+                        <td class="p-4 text-right font-semibold text-brand-700">${formatMoney(item.qty * item.price)}</td>
+                        <td class="p-4 text-center">
+                            <div class="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button onclick="editItem(${item.id})" class="text-slate-400 hover:text-brand-600 transition-colors p-1" title="Sửa">
+                                    <i class="ph ph-pencil-simple text-lg"></i>
+                                </button>
+                                <button onclick="deleteItem(${item.id})" class="text-slate-400 hover:text-red-500 transition-colors p-1" title="Xóa">
+                                    <i class="ph ph-trash text-lg"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            calculateTotals();
+        }
+
+        function calculateTotals() {
+            const subTotal = quoteItems.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            const vatRate = parseFloat(document.getElementById('vatRate').value) || 0;
+            const vatAmount = subTotal * (vatRate / 100);
+            const grandTotal = subTotal + vatAmount;
+
+            document.getElementById('subTotalEl').textContent = formatMoney(subTotal);
+            document.getElementById('vatLabelEl').textContent = vatRate;
+            document.getElementById('vatTotalEl').textContent = formatMoney(vatAmount);
+            document.getElementById('grandTotalEl').textContent = formatMoney(grandTotal);
+        }
+
+        // --- DRAG SELECT ACTIONS ---
+        function startSelect(index) {
+            isDraggingToSelect = true;
+            togglePresetSelection(index);
+        }
+
+        function hoverSelect(index) {
+            if (isDraggingToSelect) {
+                selectedPresetIndices.add(index);
+                renderPresets();
+            }
+        }
+
+        function togglePresetSelection(index) {
+            if (selectedPresetIndices.has(index)) {
+                selectedPresetIndices.delete(index);
+            } else {
+                selectedPresetIndices.add(index);
+            }
+            renderPresets();
+        }
+
+        // Thêm hàng loạt module được chọn
+        function addSelectedPresets() {
+            if (selectedPresetIndices.size === 0) return;
+            
+            selectedPresetIndices.forEach((index) => {
+                const preset = presets[index];
+                quoteItems.push({
+                    id: Date.now() + Math.random(), // Chống trùng ID nếu add nhanh
+                    name: preset.name,
+                    desc: preset.desc,
+                    qty: 1,
+                    price: preset.price
+                });
+            });
+
+            showToast(`Đã thêm ${selectedPresetIndices.size} module vào báo giá`);
+            selectedPresetIndices.clear();
+            renderPresets();
+            renderTable();
+        }
+
+        // --- ACTIONS ---
+        function addFromPreset(event, index) {
+            if (event) event.stopPropagation(); // Ngăn sự kiện click box kéo chọn
+            
+            const preset = presets[index];
+            quoteItems.push({
+                id: Date.now(),
+                name: preset.name,
+                desc: preset.desc,
+                qty: 1,
+                price: preset.price
+            });
+            renderTable();
+            showToast(`Đã thêm: ${preset.name}`);
+        }
+
+        function deleteItem(id) {
+            quoteItems = quoteItems.filter(item => item.id !== id);
+            renderTable();
+        }
+
+        // --- MODAL HANDLING ---
+        const modal = document.getElementById('moduleModal');
+        const overlay = document.getElementById('modalOverlay');
+        const modalContent = document.getElementById('modalContent');
+
+        function openModal(itemToEdit = null) {
+            // Reset form
+            document.getElementById('editModuleId').value = '';
+            document.getElementById('modName').value = '';
+            document.getElementById('modDesc').value = '';
+            document.getElementById('modQty').value = '1';
+            document.getElementById('modPrice').value = '';
+            document.getElementById('modalTitle').textContent = 'Thêm Module Mới';
+
+            if (itemToEdit) {
+                document.getElementById('editModuleId').value = itemToEdit.id;
+                document.getElementById('modName').value = itemToEdit.name;
+                document.getElementById('modDesc').value = itemToEdit.desc;
+                document.getElementById('modQty').value = itemToEdit.qty;
+                document.getElementById('modPrice').value = itemToEdit.price;
+                document.getElementById('modalTitle').textContent = 'Sửa Module';
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            // Trigger animation
+            setTimeout(() => {
+                overlay.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95', 'opacity-0');
+                modalContent.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeModal() {
+            overlay.classList.add('opacity-0');
+            modalContent.classList.remove('scale-100', 'opacity-100');
+            modalContent.classList.add('scale-95', 'opacity-0');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 200);
+        }
+
+        function editItem(id) {
+            const item = quoteItems.find(i => i.id === id);
+            if (item) openModal(item);
+        }
+
+        function saveModule() {
+            const name = document.getElementById('modName').value.trim();
+            const desc = document.getElementById('modDesc').value.trim();
+            const qty = parseInt(document.getElementById('modQty').value) || 1;
+            const price = parseFloat(document.getElementById('modPrice').value) || 0;
+            const editId = document.getElementById('editModuleId').value;
+
+            if (!name || price < 0) {
+                alert("Vui lòng nhập tên module và đơn giá hợp lệ.");
+                return;
+            }
+
+            if (editId) {
+                // Update
+                const index = quoteItems.findIndex(i => i.id == editId);
+                if (index > -1) {
+                    quoteItems[index] = { ...quoteItems[index], name, desc, qty, price };
+                }
+            } else {
+                // Add new
+                quoteItems.push({
+                    id: Date.now(),
+                    name, desc, qty, price
+                });
+            }
+
+            renderTable();
+            closeModal();
+            showToast(editId ? "Đã cập nhật module" : "Đã thêm module mới");
+        }
+
+        // Simple Toast Notification
+        function showToast(msg) {
+            const toast = document.createElement('div');
+            toast.className = 'fixed bottom-4 right-4 bg-slate-800 text-white px-4 py-2 rounded-lg shadow-lg text-sm font-medium z-50 transition-opacity duration-300 opacity-0 transform translate-y-4';
+            toast.innerHTML = `<div class="flex items-center gap-2"><i class="ph-fill ph-check-circle text-green-400"></i> ${msg}</div>`;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.remove('opacity-0', 'translate-y-4');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-4');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- EXPORT PDF USING PDFMAKE ---
+        function exportPDF() {
+            if (quoteItems.length === 0) {
+                alert("Vui lòng thêm ít nhất 1 hạng mục vào báo giá.");
+                return;
+            }
+
+            const clientName = document.getElementById('clientName').value || 'Khách hàng';
+            const projectName = document.getElementById('projectName').value || 'Dự án';
+            const dateVal = document.getElementById('quoteDate').value;
+            const formattedDate = dateVal ? new Date(dateVal).toLocaleDateString('vi-VN') : new Date().toLocaleDateString('vi-VN');
+            const notes = document.getElementById('quoteNotes').value;
+            
+            const vatRate = parseFloat(document.getElementById('vatRate').value) || 0;
+            const subTotal = quoteItems.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            const vatAmount = subTotal * (vatRate / 100);
+            const grandTotal = subTotal + vatAmount;
+
+            // Xây dựng dữ liệu bảng cho PDF
+            const tableBody = [
+                // Header row
+                [
+                    { text: 'STT', style: 'tableHeader', alignment: 'center' },
+                    { text: 'Tên hạng mục / Mô tả', style: 'tableHeader' },
+                    { text: 'SL', style: 'tableHeader', alignment: 'center' },
+                    { text: 'Đơn giá (VNĐ)', style: 'tableHeader', alignment: 'right' },
+                    { text: 'Thành tiền (VNĐ)', style: 'tableHeader', alignment: 'right' }
+                ]
+            ];
+
+            // Rows
+            quoteItems.forEach((item, idx) => {
+                tableBody.push([
+                    { text: (idx + 1).toString(), alignment: 'center', margin: [0, 5, 0, 5] },
+                    { text: item.name + (item.desc ? '\n' + item.desc : ''), margin: [0, 5, 0, 5], style: item.desc ? 'descText' : '' },
+                    { text: item.qty.toString(), alignment: 'center', margin: [0, 5, 0, 5] },
+                    { text: item.price.toLocaleString('vi-VN'), alignment: 'right', margin: [0, 5, 0, 5] },
+                    { text: (item.price * item.qty).toLocaleString('vi-VN'), alignment: 'right', margin: [0, 5, 0, 5], bold: true }
+                ]);
+            });
+
+            // Định nghĩa Document
+            const docDefinition = {
+                pageSize: 'A4',
+                pageMargins: [40, 60, 40, 60],
+                content: [
+                    // Header Logo / Brand
+                    {
+                        columns: [
+                            {
+                                text: 'NencerJSC',
+                                color: '#2563eb', // Brand-600
+                                fontSize: 24,
+                                bold: true,
+                            },
+                            {
+                                text: 'BÁO GIÁ DỊCH VỤ',
+                                color: '#1e293b',
+                                fontSize: 20,
+                                bold: true,
+                                alignment: 'right',
+                                margin: [0, 4, 0, 0]
+                            }
+                        ]
+                    },
+                    {
+                        canvas: [{ type: 'line', x1: 0, y1: 5, x2: 515, y2: 5, lineWidth: 1.5, lineColor: '#e2e8f0' }],
+                        margin: [0, 10, 0, 20]
+                    },
+                    
+                    // Info Section
+                    {
+                        columns: [
+                            {
+                                width: '*',
+                                text: [
+                                    { text: 'Kính gửi: ', bold: true, color: '#64748b' }, { text: clientName + '\n', bold: true, fontSize: 13 },
+                                    { text: 'Dự án: ', bold: true, color: '#64748b', margin: [0, 5, 0, 0] }, { text: projectName + '\n' }
+                                ],
+                                lineHeight: 1.5
+                            },
+                            {
+                                width: 'auto',
+                                text: [
+                                    { text: 'Ngày báo giá: ', color: '#64748b' }, { text: formattedDate + '\n' },
+                                    { text: 'Mã số: ', color: '#64748b' }, { text: 'Q-' + Date.now().toString().slice(-6) }
+                                ],
+                                alignment: 'right',
+                                lineHeight: 1.5
+                            }
+                        ],
+                        margin: [0, 0, 0, 25]
+                    },
+
+                    // Table Section
+                    {
+                        text: 'CHI TIẾT HẠNG MỤC YÊU CẦU',
+                        style: 'sectionHeader',
+                        margin: [0, 0, 0, 10]
+                    },
+                    {
+                        table: {
+                            headerRows: 1,
+                            widths: ['auto', '*', 'auto', 'auto', 'auto'],
+                            body: tableBody
+                        },
+                        layout: {
+                            hLineWidth: function (i, node) { return (i === 0 || i === node.table.body.length) ? 1 : 1; },
+                            vLineWidth: function (i, node) { return 0; }, // No vertical lines
+                            hLineColor: function (i, node) { return (i === 0 || i === 1 || i === node.table.body.length) ? '#94a3b8' : '#e2e8f0'; },
+                            paddingLeft: function(i, node) { return 8; },
+                            paddingRight: function(i, node) { return 8; },
+                            paddingTop: function(i, node) { return 8; },
+                            paddingBottom: function(i, node) { return 8; }
+                        }
+                    },
+
+                    // Totals Section
+                    {
+                        columns: [
+                            { width: '*', text: '' }, // empty space left
+                            {
+                                width: 220,
+                                table: {
+                                    widths: ['*', 'auto'],
+                                    body: [
+                                        [ { text: 'Tổng phụ phí:', color: '#64748b', margin: [0,5,0,5] }, { text: subTotal.toLocaleString('vi-VN') + ' ₫', alignment: 'right', margin: [0,5,0,5] } ],
+                                        [ { text: `Thuế VAT (${vatRate}%):`, color: '#64748b', margin: [0,5,0,5] }, { text: vatAmount.toLocaleString('vi-VN') + ' ₫', alignment: 'right', margin: [0,5,0,5] } ],
+                                        [ { text: 'TỔNG CỘNG:', bold: true, fontSize: 13, margin: [0,8,0,0] }, { text: grandTotal.toLocaleString('vi-VN') + ' ₫', bold: true, fontSize: 13, alignment: 'right', color: '#1d4ed8', margin: [0,8,0,0] } ]
+                                    ]
+                                },
+                                layout: 'noBorders',
+                                margin: [0, 15, 0, 0]
+                            }
+                        ]
+                    },
+
+                    // Notes Section
+                    {
+                        text: 'GHI CHÚ & ĐIỀU KHOẢN',
+                        style: 'sectionHeader',
+                        margin: [0, 40, 0, 10]
+                    },
+                    {
+                        text: notes,
+                        color: '#475569',
+                        fontSize: 10,
+                        lineHeight: 1.5
+                    },
+                    
+                    // Signature Box
+                    {
+                        columns: [
+                            { text: '', width: '*' },
+                            { 
+                                width: 200, 
+                                text: 'ĐẠI DIỆN CÔNG TY\n(Ký và ghi rõ họ tên)', 
+                                alignment: 'center', 
+                                bold: true, 
+                                margin: [0, 40, 0, 80],
+                                color: '#334155'
+                            }
+                        ]
+                    }
+                ],
+                styles: {
+                    header: {
+                        fontSize: 18,
+                        bold: true,
+                        margin: [0, 0, 0, 10]
+                    },
+                    sectionHeader: {
+                        fontSize: 12,
+                        bold: true,
+                        color: '#2563eb' // brand-600
+                    },
+                    tableHeader: {
+                        bold: true,
+                        fontSize: 11,
+                        color: '#334155',
+                        fillColor: '#f8fafc',
+                        margin: [0, 5, 0, 5]
+                    },
+                    descText: {
+                        fontSize: 9,
+                        color: '#64748b',
+                        lineHeight: 1.3
+                    }
+                },
+                defaultStyle: {
+                    fontSize: 11,
+                    color: '#0f172a'
+                }
+            };
+
+            // Tạo và Tải xuống PDF
+            pdfMake.createPdf(docDefinition).download(`Bao_Gia_${clientName.replace(/\s+/g, '_')}.pdf`);
+        }
+    </script>
+</body>
+</html>
